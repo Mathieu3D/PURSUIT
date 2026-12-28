@@ -105,21 +105,43 @@ const chipVal=n=>document.querySelector(`[data-chips="${n}"] [aria-pressed=true]
 async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 
 /* ---------- la barre qui se charge ---------- */
-function barbell(P){
-  const T=dayTot(day),W=92,H=176,cy=104;let xl=112,xr=248,out="";
-  const sc=Math.min(W/P.k,W/Math.max(T.k,1));
-  const ms=MEALS.map(m=>({m,t:tot(dayOf(day).m[m[0]])})).filter(x=>x.t.k>0);
-  for(const{m,t}of ms){const w=Math.max(3,t.k*sc);
-    out+=`<g class="plate" data-a="goto" data-v="${m[0]}"><title>${m[1]} : ${f0(t.k)} kcal</title><rect x="${xl-w}" y="${cy-64}" width="${w-1.5}" height="128" rx="5" fill="${m[2]}"/><rect x="${xr+1.5}" y="${cy-64}" width="${w-1.5}" height="128" rx="5" fill="${m[2]}"/></g>`;xl-=w;xr+=w}
-  const left=P.k-T.k,done=left<=P.k*.03;
-  const lab=T.k===0?"à charger aujourd'hui":done?"mangées, barre chargée":"encore à charger";
-  return`<svg id="bar" viewBox="0 0 360 ${H}" role="img" aria-label="${f0(T.k)} kcal mangées sur ${f0(P.k)}">
-  <rect x="8" y="${cy-5}" width="344" height="10" rx="4" fill="var(--steel)"/>
-  <rect x="17" y="${cy-9}" width="95" height="18" rx="3" fill="var(--steel)"/><rect x="248" y="${cy-9}" width="95" height="18" rx="3" fill="var(--steel)"/>
-  ${out}<rect x="112" y="${cy-17}" width="7" height="34" rx="2" fill="var(--ink)"/><rect x="241" y="${cy-17}" width="7" height="34" rx="2" fill="var(--ink)"/>
-  <text x="180" y="66" style="font-size:41px;font-weight:850;font-stretch:112%;letter-spacing:-1.5px">${f0(done?T.k:left)}</text><text x="180" y="86" style="font-size:14px;font-weight:600">kcal</text>
-  <text x="180" y="132" style="font-size:13px">${lab.split(" ").slice(0,-1).join(" ")}</text><text x="180" y="148" style="font-size:13px">${lab.split(" ").pop()}</text></svg>`;
+let anim=true, shown=0;
+const DEFS=`<defs><linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#77869b"/><stop offset=".22" stop-color="#f6f9fd"/><stop offset=".5" stop-color="#a3b0c1"/><stop offset=".78" stop-color="#4b5a70"/><stop offset="1" stop-color="#8494aa"/></linearGradient><linearGradient id="roll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".14" stop-color="#fff" stop-opacity=".1"/><stop offset=".27" stop-color="#fff" stop-opacity=".5"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".58"/></linearGradient><radialGradient id="floor"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
+const plate=(x,w,y,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(6,w/2)}" fill="${c}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(6,w/2)}" fill="url(#roll)"/>${w>9?`<path d="M${x+2} ${y+7}V${y+h-7}M${x+w-2} ${y+7}V${y+h-7}" stroke="#fff" stroke-opacity=".28"/>`:""}`;
+function bar3d(items,label,texts){
+  const cy=104;let xl=113,xr=247,out="",i=0;
+  for(const{c,w,id,t}of items){const g=(x,k)=>`<g class="plate ${anim?"in"+k:""}" style="--i:${i}" ${id?`data-a="goto" data-v="${id}"`:""}><title>${t||""}</title>${plate(x,Math.max(2,w-1.5),cy-68,136,c)}</g>`;
+    out+=g(xl-w,"l")+g(xr+1.5,"r");xl-=w;xr+=w;i++}
+  return`<svg id="bar" viewBox="0 0 360 196" role="img" aria-label="${label}">${DEFS}<ellipse cx="66" cy="180" rx="62" ry="9" fill="url(#floor)"/><ellipse cx="294" cy="180" rx="62" ry="9" fill="url(#floor)"/>
+  <rect x="104" y="${cy-4.5}" width="152" height="9" fill="url(#chrome)"/><rect x="10" y="${cy-10}" width="98" height="20" rx="3" fill="url(#chrome)"/><rect x="252" y="${cy-10}" width="98" height="20" rx="3" fill="url(#chrome)"/>
+  ${out}<rect x="112" y="${cy-19}" width="8" height="38" rx="2.5" fill="url(#chrome)"/><rect x="240" y="${cy-19}" width="8" height="38" rx="2.5" fill="url(#chrome)"/>${texts}</svg>`;
 }
+function barbell(P){
+  const T=dayTot(day),sc=Math.min(92/P.k,92/Math.max(T.k,1));
+  const items=MEALS.map(m=>({m,t:tot(dayOf(day).m[m[0]])})).filter(x=>x.t.k>0).map(({m,t})=>({id:m[0],c:m[2],w:Math.max(3,t.k*sc),t:`${m[1]} : ${f0(t.k)} kcal`}));
+  const left=P.k-T.k,done=left<=P.k*.03,v=Math.round(done?T.k:left),a=T.k===0?["à charger","aujourd'hui"]:done?["barre","chargée"]:["encore à","charger"];
+  return bar3d(items,`${f0(T.k)} kcal mangées sur ${f0(P.k)}`,`<text x="180" y="66" id="count" data-to="${v}" style="font-size:42px;font-weight:850;font-stretch:112%;letter-spacing:-1.5px">${f0(v)}</text><text x="180" y="86" class="lt" style="font-size:14px;font-weight:600">kcal</text><text x="180" y="132" class="lt" style="font-size:14px">${a[0]}</text><text x="180" y="149" class="lt" style="font-size:14px">${a[1]}</text>`);
+}
+function countUp(){
+  const e=$("#count");if(!e)return;const to=+e.dataset.to,from=shown;shown=to;
+  if(from===to||!from||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  const t0=performance.now();(function f(t){if(!e.isConnected)return;const x=Math.min(1,Math.max(0,(t-t0)/650)),y=1-(1-x)**3;e.textContent=f0(from+(to-from)*y);if(x<1)requestAnimationFrame(f)})(t0);
+}
+/* disque vu de face : l'anneau montre la part du repas dans la journée */
+const face=(c,share)=>{const L=2*Math.PI*21;return`<svg class="face" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="${c}" stroke-opacity=".22" stroke-width="4"/>${share>0?`<circle cx="24" cy="24" r="21" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${Math.min(1,share)*L} ${L}" transform="rotate(-90 24 24)"/>`:""}<circle cx="24" cy="24" r="15.5" fill="${c}"/><circle cx="24" cy="24" r="10.5" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="2"/><path d="M13 17a13 13 0 0 1 12-7" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="5" fill="#dfe5ec"/><circle cx="24" cy="24" r="2" fill="#4b5a70"/></svg>`};
+/* recettes : verre en couches ou bol garni, dessinés d'après les vrais ingrédients */
+const IC={laitentier:"#f4eee2",banane:"#f3d35a",avoine:"#d2a76b",cacahuete:"#b8783a",whey:"#e3c9a4",skyr:"#fffdf8",fruitsrouges:"#b3224a",miel:"#e79a1c",amandes:"#a8683b",cacao:"#4a2a1c",pate:"#5f3420",yaourtgrec:"#fbf6ea",wrap:"#e6c48e",poulet:"#dfa86c",avocat:"#8fae45",emmental:"#f0c94c",tomate:"#d63a2b",rizcru:"#f5eedf",steak5:"#7a3b2a",oeuf:"#f6c02d",huile:"#c9b037",poivron:"#e2572b",patescru:"#ecc978",saumon:"#f08a63",creme:"#f7f0e2",epinards:"#3f7a3a",parmesan:"#e9cf86",patatedouce:"#e07b30",brocoli:"#4d8b3c",jambon:"#eba3a0",baguette:"#cf9448",beurre:"#f2da77",granola:"#b57c3c",noix:"#96663a"};
+let cid=0;
+function dish(r){
+  const id="d"+(++cid),t=r.i.reduce((a,x)=>a+Math.sqrt(x[1]),0);
+  if(r.tag==="À boire"){let y=88;const L=r.i.map(([k,g],i)=>{const h=Math.sqrt(g)/t*64;y-=h;return`<path d="M20 ${y+3}q15 ${i%2?-6:6} 30 0t30 0V${y+h+6}H20Z" fill="${IC[k]}"/>`}).reverse().join("");
+    return`<svg class="dish" viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${id}"><path d="M27 14H73L67 88Q66.500 92 62 92H38Q33.500 92 33 88Z"/></clipPath><ellipse cx="50" cy="93" rx="26" ry="4" fill="#000" opacity=".18"/><path d="M58 30 67 1" stroke="#c8202f" stroke-width="4" stroke-linecap="round"/><g clip-path="url(#${id})"><rect width="100" height="100" fill="#fff" fill-opacity=".35"/>${L}<path d="M36 18 39 86" stroke="#fff" stroke-opacity=".6" stroke-width="4" stroke-linecap="round"/></g><path d="M27 14H73L67 88Q66.500 92 62 92H38Q33.500 92 33 88Z" fill="none" stroke="#8fa0b5" stroke-opacity=".7" stroke-width="1.500"/></svg>`}
+  const a=[...r.i].sort((x,y)=>y[1]-x[1]),B=a.map(([k,g],i)=>{const R=11+Math.sqrt(g)*.95,an=i*2.4,d=i?25:0;return`<circle cx="${50+Math.cos(an)*d}" cy="${49+Math.sin(an)*d}" r="${i?R*.78:34}" fill="${IC[k]}"/>${i?`<circle cx="${47+Math.cos(an)*d}" cy="${46+Math.sin(an)*d}" r="${R*.34}" fill="#fff" opacity=".16"/>`:""}`}).join("");
+  return`<svg class="dish" viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${id}"><circle cx="50" cy="49" r="34"/></clipPath><ellipse cx="50" cy="55" rx="44" ry="42" fill="#000" opacity=".16"/><circle cx="50" cy="49" r="43" fill="#fdfdfb"/><circle cx="50" cy="49" r="43" fill="none" stroke="#c9cfd6"/><circle cx="50" cy="49" r="35.500" fill="#dde1e6"/><g clip-path="url(#${id})">${B}</g><path d="M14 40A38 38 0 0 1 40 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`;
+}
+const GEAR={bar:"M2 12h20M6 6v12M18 6v12M3.500 9v6M20.500 9v6",ez:"M2 12h4l3-3 3 5 3-5 3 3h4M5 8v8M19 8v8",db:"M9 12h6M6.500 7v10M17.500 7v10M3.500 9.500v5M20.500 9.500v5",cable:"M6 3h12M12 3v9M7 16l5-4 5 4M7 16v3M17 16v3",bw:"M4 4h16M8 4v4l4 3 4-3V4M12 11v6M12 17l-3 4M12 17l3 4"};
+const gear=k=>`<span class="gear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GEAR[k]}"/></svg></span>`;
+const page=(stage,body)=>`<header class="stage">${stage}</header><div class="body">${body}</div>`;
 
 /* ---------- écrans ---------- */
 function vJour(){
@@ -131,50 +153,50 @@ function vJour(){
       if(h>=4&&h<11&&!has("matin")&&S.p.skip){r=RECIPES[0];txt="Pas faim le matin ? Bois-le en deux fois, ça compte comme un petit-déjeuner."}
       else if((h>=16||h<4)&&left>300){r=by(Math.min(left,800));txt=`Il te manque ${f0(left)} kcal. Voilà le plus simple pour t'en rapprocher.`}
     }
-    if(r)tip=`<section class="tip"><h3>${esc(r.n)}, ${f0(recipe(r).t.k)} kcal</h3><p>${txt}</p><button class="btn" data-a="recipe" data-v="${r.id}">Voir la recette</button></section>`;
+    if(r)tip=`<button class="card promo" data-a="recipe" data-v="${r.id}">${dish(r)}<span class="grow"><h3>${esc(r.n)}</h3><b class="num">${f0(recipe(r).t.k)} kcal</b><span class="small soft">${txt}</span></span></button>`;
   }
   const step=S.p.goal==="gain"&&P.wk<2&&P.k<P.full?`<p class="soft small" style="margin-top:14px">Semaine ${P.wk+1} : on monte par paliers jusqu'à ${f0(P.full)} kcal, pour habituer ton appétit.</p>`:"";
-  return`<div class="top"><h1>${esc(nice(day))}</h1><div><button class="arrow" data-a="day" data-v="-1" aria-label="Jour précédent">‹</button><button class="arrow" data-a="day" data-v="1" aria-label="Jour suivant" ${isT?"disabled":""}>›</button></div></div>
+  return page(`<div class="top"><h1>${esc(nice(day))}</h1><div><button class="arrow" data-a="day" data-v="-1" aria-label="Jour précédent">‹</button><button class="arrow" data-a="day" data-v="1" aria-label="Jour suivant" ${isT?"disabled":""}>›</button></div></div>
   ${barbell(P)}
-  <div class="macros">${[["p","Protéines"],["g","Glucides"],["l","Lipides"]].map(([x,n])=>`<div class="num"><span class="small soft">${n}</span><b>${f0(T[x])}<span class="small soft"> / ${P[x]} g</span></b><div class="track"><i style="width:${Math.min(100,T[x]/P[x]*100)}%"></i></div></div>`).join("")}</div>
-  ${step}${tip}
-  <h2>Repas</h2>
-  ${MEALS.map(([id,n,c])=>{const a=d.m[id]||[],t=tot(a);return`<section class="meal" id="m-${id}"><button class="mealhead" data-a="add" data-v="${id}" aria-label="Ajouter à ${n}"><span class="disc" style="--c:${c}"></span><span class="grow"><h3>${n}</h3><span class="small soft num">${a.length?f0(t.k)+" kcal, "+f0(t.p)+" g de protéines":"Rien pour l'instant"}</span></span><span class="plus" aria-hidden="true">+</span></button>${a.map(e=>`<button class="row" data-a="edit" data-m="${id}" data-v="${e.id}"><span class="grow">${esc(e.n)}<small class="num">${f0(e.q)} g</small></span><span class="r num">${f0(e.k*e.q/100)} kcal</span></button>`).join("")}</section>`}).join("")}
-  <h2>À ne pas oublier</h2>
+  <div class="macros">${[["p","Protéines","#ff8087"],["g","Glucides","#ffd35c"],["l","Lipides","#7fb0ff"]].map(([x,n,c])=>`<div class="num"><span class="small soft">${n}</span><b>${f0(T[x])}<span class="small soft"> / ${P[x]} g</span></b><div class="track"><i style="width:${Math.min(100,T[x]/P[x]*100)}%;background:${c}"></i></div></div>`).join("")}</div>${step}`,
+  `${tip}<h2>Repas</h2>
+  ${MEALS.map(([id,n,c])=>{const a=d.m[id]||[],t=tot(a);return`<section class="card meal" id="m-${id}"><button class="mealhead" data-a="add" data-v="${id}" aria-label="Ajouter à ${n}">${face(c,t.k/P.k)}<span class="grow"><h3>${n}</h3><span class="small soft num">${a.length?f0(t.k)+" kcal, "+f0(t.p)+" g de protéines":"Rien pour l'instant"}</span></span><span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>${a.map(e=>`<button class="row" data-a="edit" data-m="${id}" data-v="${e.id}"><span class="grow">${esc(e.n)}<small class="num">${f0(e.q)} g</small></span><span class="r num">${f0(e.k*e.q/100)} kcal</span></button>`).join("")}</section>`}).join("")}
+  <h2>À ne pas oublier</h2><section class="card">
   ${S.p.crea?`<button class="row ${d.crea?"on":""}" data-a="crea" aria-pressed="${!!d.crea}"><span class="check">✓</span><span class="grow">Créatine<small>3 à 5 g, à n'importe quelle heure</small></span></button>`:""}
-  <button class="row" data-a="weigh"><span class="grow">Ta pesée<small>Le matin, à jeun, 2 ou 3 fois par semaine</small></span><span class="r num">${S.weights[day]?f1(S.weights[day])+" kg":"Noter"}</span></button>`;
+  <button class="row" data-a="weigh"><span class="grow">Ta pesée<small>Le matin, à jeun, 2 ou 3 fois par semaine</small></span><b class="r num">${S.weights[day]?f1(S.weights[day])+" kg":"Noter"}</b></button></section>`);
 }
 function vRecettes(){
-  return`<h1>Recettes</h1><p class="soft" style="margin-top:8px">Beaucoup de calories dans peu de volume.</p>
-  ${["À boire","À emporter","Repas","Collation"].map(t=>`<h2>${t==="Repas"?"Repas complets":t==="Collation"?"Collations":t}</h2>${RECIPES.filter(r=>r.tag===t).map(r=>{const x=recipe(r).t;return`<button class="row" data-a="recipe" data-v="${r.id}"><span class="grow"><b>${esc(r.n)}</b><small>${r.t} min, ${f0(x.p)} g de protéines</small></span><span class="r num"><b>${f0(x.k)}</b> kcal</span></button>`}).join("")}`).join("")}`;
+  const left=S.p.goal==="lose"?500:Math.min(850,Math.max(500,plan(S.p,lastWeight(),today()).k-dayTot(today()).k)),F=[...RECIPES].sort((a,b)=>Math.abs(recipe(a).t.k-left)-Math.abs(recipe(b).t.k-left))[0],x=recipe(F).t;
+  return page(`<h1>Recettes</h1><button class="feature" data-a="recipe" data-v="${F.id}">${dish(F)}<span class="grow"><span class="small soft">Pour toi maintenant</span><strong>${esc(F.n)}</strong><span class="num"><span class="big">${f0(x.k)}</span> kcal</span><span class="small soft">${f0(x.p)} g de protéines, prêt en ${F.t} min</span></span></button>`,
+  ["À boire","À emporter","Repas","Collation"].map(t=>`<h2>${t==="Repas"?"Repas complets":t==="Collation"?"Collations":t}</h2><div class="shelf">${RECIPES.filter(r=>r.tag===t).map(r=>{const x=recipe(r).t;return`<button class="card tile" data-a="recipe" data-v="${r.id}">${dish(r)}<h3>${esc(r.n)}</h3><span class="num small"><b>${f0(x.k)} kcal</b><br><span class="soft">${f0(x.p)} g de protéines</span></span></button>`}).join("")}</div>`).join(""));
 }
 function plates(ex,w){
   if(EXOS[ex].kind!=="bar"||!w)return"";const s=side(+w);
   if(!s)return`<p class="small soft" style="margin-top:10px">Cette charge ne tombe pas juste avec tes disques.</p>`;
   const col={20:"#1f5fd0",15:"#f2b90f",10:"#1f9d57",5:"#8b919c",2.5:"#d2222f",1.25:"#8b919c"},ht={20:46,15:42,10:36,5:28,2.5:22,1.25:18};
-  return`<div class="side"><u></u>${s.map(d=>`<i style="height:${ht[d]}px;background:${col[d]}"></i>`).join("")}<u style="width:14px"></u><span>${s.length?"Par côté : "+s.map(f2).join(" + ")+" kg":"Barre vide"}</span></div>`;
+  return`<div class="side"><u></u>${s.map(d=>`<i style="height:${ht[d]}px;background-color:${col[d]}"></i>`).join("")}<u style="width:14px"></u><span>${s.length?"Par côté : "+s.map(f2).join(" + ")+" kg":"Barre vide"}</span></div>`;
 }
 function vSport(){
   if(S.live)return vLive();
   const d=pick||nextDay(),P=PROGRAM.find(p=>p.id===d),wc=weekCount(today()),goal=S.p.per;
-  return`<h1>Séance</h1><p class="soft" style="margin-top:8px">${wc>=goal?`${wc} séance${wc>1?"s":""} cette semaine, objectif tenu.`:`${wc} sur ${goal} cette semaine. Pas de jour imposé : la suivante t'attend.`}</p>
+  const N=express||reprise()?2:3;
+  return page(`<h1>Séance</h1><p class="soft" style="margin-top:8px">${wc>=goal?`${wc} séance${wc>1?"s":""} cette semaine, objectif tenu.`:`${wc} sur ${goal} cette semaine. La suivante t'attend, sans jour imposé.`}</p><div class="pips" aria-hidden="true">${[...Array(Math.max(goal,wc))].map((_,i)=>`<i class="${i<wc?"f":""}"></i>`).join("")}</div>
   <div class="days">${PROGRAM.map(p=>`<button data-a="pick" data-v="${p.id}" aria-pressed="${p.id===d}"><b>${p.id}</b>${esc(p.n)}</button>`).join("")}</div>
-  <h2>Combien de temps as-tu ?</h2>
-  <div class="chips"><button class="chip" data-a="express" data-v="" aria-pressed="${!express}">Complète, 50 min environ</button><button class="chip" data-a="express" data-v="1" aria-pressed="${express}">Express, 25 min</button></div>
-  <h2>Au programme</h2>
-  ${(express?P.e.slice(0,3):P.e).map(x=>`<button class="row" data-a="how" data-v="${x}"><span class="grow"><b>${EXOS[x].n}</b><small>${EXOS[x].m}</small></span><span class="r num">${express||reprise()?2:3} × ${EXOS[x].r[0]} à ${EXOS[x].r[1]}</span></button>`).join("")}
-  ${reprise()?`<p class="soft small" style="margin:14px 0">Reprise : 2 séries par exercice jusqu'à ta 8e séance, sans jamais forcer jusqu'au bout.</p>`:""}
-  <button class="btn" style="margin-top:16px" data-a="start">Commencer la séance ${d}</button>
-  ${S.sessions.length?`<h2>Dernières séances</h2>${S.sessions.slice(-8).reverse().map(s=>`<button class="row" data-a="sess" data-v="${s.id}"><span class="grow">Séance ${s.day}<small>${esc(nice(s.d))}</small></span><span class="r num">${Object.values(s.sets).flat().length} séries</span></button>`).join("")}`:""}`;
+  <div class="seg"><button data-a="express" data-v="" aria-pressed="${!express}">Complète, 50 min</button><button data-a="express" data-v="1" aria-pressed="${express}">Express, 25 min</button></div>
+  <button class="btn light" data-a="start">Commencer la séance ${d}</button>`,
+  `<h2>Au programme</h2><section class="card">${(express?P.e.slice(0,3):P.e).map(x=>`<button class="row" data-a="how" data-v="${x}">${gear(EXOS[x].kind)}<span class="grow"><b>${EXOS[x].n}</b><small>${EXOS[x].m}</small></span><span class="r num small"><b>${N} séries</b><br><span class="soft">${EXOS[x].r[0]} à ${EXOS[x].r[1]} rép.</span></span></button>`).join("")}</section>
+  ${reprise()?`<p class="soft small" style="margin:14px 4px 0">Reprise : 2 séries par exercice jusqu'à ta 8e séance, sans jamais forcer jusqu'au bout.</p>`:""}
+  ${S.sessions.length?`<h2>Dernières séances</h2><section class="card">${S.sessions.slice(-8).reverse().map(s=>`<button class="row" data-a="sess" data-v="${s.id}"><span class="badge">${s.day}</span><span class="grow">${esc(nice(s.d))}</span><span class="r num soft">${Object.values(s.sets).flat().length} séries</span></button>`).join("")}</section>`:""}`);
 }
 function vLive(){
   const L=S.live,P=PROGRAM.find(p=>p.id===L.day);
-  return`<h1>Séance ${L.day}</h1><p class="soft" style="margin-top:8px">${esc(P.n)}. Fais 5 minutes d'échauffement, puis une ou deux séries légères avant chaque gros exercice.</p>
-  <div style="margin-top:18px">${Object.keys(L.sets).map(x=>{const E=EXOS[x],a=L.sets[x],cur=a.find(s=>!s.d)||a[a.length-1];return`<section class="ex"><div class="top"><h3>${E.n}</h3><button class="link small" data-a="how" data-v="${x}">Conseils</button></div><p class="small soft">${esc(L.txt[x])}</p>${`<div data-pl="${x}">${plates(x,cur.w)}</div>`}
+  const all=Object.values(L.sets).flat(),dn=all.filter(s=>s.d).length;
+  return page(`<div class="top"><h1>Séance ${L.day}</h1><b class="num">${dn} / ${all.length} séries</b></div><div class="track tall"><i style="width:${dn/all.length*100}%"></i></div><p class="soft small" style="margin-top:14px">Fais 5 minutes d'échauffement, puis une ou deux séries légères avant chaque gros exercice.</p>`,
+  `<div style="padding-top:6px">${Object.keys(L.sets).map(x=>{const E=EXOS[x],a=L.sets[x],cur=a.find(s=>!s.d)||a[a.length-1];return`<section class="card ex"><div class="top"><h3>${E.n}</h3><button class="link small" data-a="how" data-v="${x}">Conseils</button></div><p class="small soft">${esc(L.txt[x])}</p>${`<div data-pl="${x}">${plates(x,cur.w)}</div>`}
   <div class="set sethead"><span></span><span>${E.kind==="bw"?"Lest (kg)":E.kind==="db"?"Kg par haltère":"Kg au total"}</span><span>Répétitions</span><span></span></div>
   ${a.map((s,i)=>`<div class="set ${s.d?"done":""}"><b>${i+1}</b><input inputmode="decimal" aria-label="Charge série ${i+1}" data-set="${x}" data-i="${i}" data-f="w" value="${s.w===""?"":f2(s.w)}" placeholder="kg"><input inputmode="numeric" aria-label="Répétitions série ${i+1}" data-set="${x}" data-i="${i}" data-f="r" value="${s.r}"><button class="ok" data-a="done" data-v="${x}" data-i="${i}" aria-label="Valider la série ${i+1}" aria-pressed="${!!s.d}">✓</button></div>`).join("")}
   <button class="link small" data-a="more" data-v="${x}">Ajouter une série</button></section>`}).join("")}</div>
-  <button class="btn" data-a="finish">Terminer la séance</button><button class="btn alt" data-a="quit">Annuler la séance</button>`;
+  <button class="btn" data-a="finish">Terminer la séance</button><button class="btn alt" data-a="quit">Annuler la séance</button>`);
 }
 function chart(){
   const ks=Object.keys(S.weights).sort();if(ks.length<2)return`<p class="soft" style="margin-top:10px">Ta courbe apparaîtra dès la deuxième pesée.</p>`;
@@ -183,45 +205,45 @@ function chart(){
   const X=d=>34+d/n*300,Y=w=>12+(hi-w)/(hi-lo)*160,st=Math.max(1,Math.ceil((hi-lo)/4));let g="";
   for(let v=lo;v<=hi;v+=st)g+=`<line x1="34" x2="334" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="28" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   const pts=ks.map(k=>[X(gap(a,k)),Y(S.weights[k])]);
-  return`<svg id="chart" viewBox="0 0 342 200" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Courbe de poids">${g}<path d="M${X(0)} ${Y(w0)}L${X(n)} ${Y(at(n,0))}L${X(n)} ${Y(at(n,1))}Z" fill="#1f9d57" opacity=".28"/><polyline points="${pts.map(p=>p.join()).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>${pts.length<40?pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--ink)"/>`).join(""):""}<text x="34" y="194">${short(a)}</text><text x="334" y="194" text-anchor="end">${short(shift(a,n))}</text></svg><p class="small soft">En vert, le rythme visé.</p>`;
+  return`<svg id="chart" viewBox="0 0 342 200" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Courbe de poids">${g}<path d="M${X(0)} ${Y(w0)}L${X(n)} ${Y(at(n,0))}L${X(n)} ${Y(at(n,1))}Z" fill="#43d08a" opacity=".26"/><polyline points="${pts.map(p=>p.join()).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>${pts.length<40?pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--ink)"/>`).join(""):""}<text x="34" y="194">${short(a)}</text><text x="334" y="194" text-anchor="end">${short(shift(a,n))}</text></svg><p class="small soft">En vert, le rythme visé.</p>`;
 }
 function vProgres(){
   const w=lastWeight(),p=S.p,A=advice(),P=plan(p,w,today()),wk=[...Array(7)].map((_,i)=>shift(today(),i-6)),mx=Math.max(P.k,...wk.map(k=>dayTot(k).k));
   const best=Object.keys(EXOS).map(x=>{const h=S.sessions.filter(s=>s.sets[x]?.length).map(s=>s.sets[x].reduce((b,t)=>t.w>b.w||(t.w===b.w&&t.r>b.r)?t:b));return h.length?{x,a:h[0],b:h.reduce((b,t)=>t.w>b.w||(t.w===b.w&&t.r>b.r)?t:b)}:null}).filter(Boolean);
   const v=(x,s)=>EXOS[x].kind==="bw"&&!s.w?`${s.r} rép.`:`${f2(s.w)} kg × ${s.r}`, diff=w-p.w0;
-  return`<h1>Progrès</h1><div class="sum"><div><div class="big num">${f1(w)}<span style="font-size:20px"> kg</span></div><p class="soft">${Math.abs(diff)<.05?"Ton point de départ":(diff>0?"+":"")+f1(diff)+" kg depuis le début"}${p.goal==="keep"?"":", objectif "+f1(p.wt)+" kg"}</p></div></div>
-  ${chart()}<button class="btn" style="margin-top:14px" data-a="weigh">Noter une pesée</button>
-  ${A?`<section class="tip"><h3>${A.head}</h3><p>${A.txt}</p>${A.v?`<button class="btn" data-a="adjust" data-v="${A.v}">Passer à ${f0(P.k+A.v)} kcal par jour</button>`:""}</section>`:""}
-  <h2>Calories des 7 derniers jours</h2><div class="week num">${wk.map(k=>{const t=dayTot(k).k;return`<div>${t?f0(t):"–"}<i style="height:${t/mx*70}%"></i>${D(k).toLocaleDateString("fr-FR",{weekday:"short"}).replace(".","")}</div>`}).join("")}</div><p class="small soft" style="margin-top:8px">Objectif : ${f0(P.k)} kcal par jour.</p>
-  <h2>Tes charges</h2>${best.length?best.map(b=>`<div class="row"><span class="grow">${EXOS[b.x].n}<small class="num">Au début : ${v(b.x,b.a)}</small></span><b class="r num">${v(b.x,b.b)}</b></div>`).join(""):`<p class="soft">Tes records s'afficheront après ta première séance.</p>`}
-  <h2>Faire le point avec Claude</h2><p class="soft">Copie ton bilan des 14 derniers jours et colle-le dans l'appli Claude pour avoir un avis.</p><button class="btn alt" style="margin-top:12px" data-a="report">Copier mon bilan</button>`;
+  return page(`<h1>Progrès</h1><div class="sum" style="margin-bottom:0"><div><div class="big num">${f1(w)}<span style="font-size:22px;letter-spacing:0"> kg</span></div><p class="soft">${Math.abs(diff)<.05?"Ton point de départ":(diff>0?"+":"")+f1(diff)+" kg depuis le début"}${p.goal==="keep"?"":", objectif "+f1(p.wt)+" kg"}</p></div></div>
+  ${chart()}<button class="btn light" data-a="weigh">Noter une pesée</button>`,
+  `${A?`<section class="card tip"><h3>${A.head}</h3><p>${A.txt}</p>${A.v?`<button class="btn" data-a="adjust" data-v="${A.v}">Passer à ${f0(P.k+A.v)} kcal par jour</button>`:""}</section>`:""}
+  <h2>Calories des 7 derniers jours</h2><section class="card" style="padding:16px"><div class="week num">${wk.map(k=>{const t=dayTot(k).k;return`<div>${t?f0(t):"–"}<i style="height:${t/mx*70}%"></i>${D(k).toLocaleDateString("fr-FR",{weekday:"short"}).replace(".","")}</div>`}).join("")}</div><p class="small soft" style="margin-top:8px">Objectif : ${f0(P.k)} kcal par jour.</p></section>
+  <h2>Tes charges</h2><section class="card">${best.length?best.map(b=>`<div class="row">${gear(EXOS[b.x].kind)}<span class="grow">${EXOS[b.x].n}<small class="num">Au début : ${v(b.x,b.a)}</small></span><b class="r num">${v(b.x,b.b)}</b></div>`).join(""):`<p class="soft" style="padding:14px 0">Tes records s'afficheront après ta première séance.</p>`}</section>
+  <h2>Faire le point avec Claude</h2><p class="soft">Copie ton bilan des 14 derniers jours et colle-le dans l'appli Claude pour avoir un avis.</p><button class="btn alt" style="margin-top:12px" data-a="report">Copier mon bilan</button>`);
 }
 function vMoi(){
   const p=S.p,P=plan(p,lastWeight(),today());
-  return`<h1>${esc(p.name)}</h1><p class="soft" style="margin-top:8px">${p.age} ans, ${p.h} cm, ${f1(lastWeight())} kg</p>
-  <h2>Ton objectif</h2><p>${p.goal==="gain"?"Prendre du poids jusqu'à "+f1(p.wt)+" kg":p.goal==="lose"?"Perdre du poids jusqu'à "+f1(p.wt)+" kg":"Garder ton poids"}. Ton entretien est estimé à ${f0(P.maint)} kcal par jour, ton objectif à ${f0(P.full)}. L'appli te propose de l'ajuster selon ta balance.</p><button class="btn alt" style="margin-top:12px" data-a="profile">Modifier mon profil</button>
+  const a=p.w0,b=p.goal==="keep"?a:p.wt,pc=b===a?1:Math.max(0,Math.min(1,(lastWeight()-a)/(b-a)));
+  return page(`<h1>${esc(p.name)}</h1><p class="soft" style="margin-top:8px">${p.age} ans, ${p.h} cm</p>${p.goal==="keep"?"":`<div class="goal num"><span>${f1(a)} kg</span><div class="track tall"><i style="width:${pc*100}%"></i></div><b>${f1(b)} kg</b></div><p class="small soft">${f1(Math.abs(lastWeight()-a)<.05?0:lastWeight()-a)} kg sur ${f1(b-a)} kg</p>`}`,
+  `<h2>Ton objectif</h2><p>${p.goal==="gain"?"Prendre du poids jusqu'à "+f1(p.wt)+" kg":p.goal==="lose"?"Perdre du poids jusqu'à "+f1(p.wt)+" kg":"Garder ton poids"}. Ton entretien est estimé à ${f0(P.maint)} kcal par jour, ton objectif à ${f0(P.full)}. L'appli te propose de l'ajuster selon ta balance.</p><button class="btn alt" style="margin-top:12px" data-a="profile">Modifier mon profil</button>
   <h2>Ta salle</h2><label for="barW">Poids de ta barre droite (kg)</label><input id="barW" inputmode="decimal" value="${f2(p.barW)}" data-cfg="barW">
   <label>Petits disques qui vont sur ta barre<small>Avec deux disques de 2,5 kg et deux de 1,25 kg, tu montes de 2,5 kg à la fois au lieu de 10.</small></label>
   <div class="chips">${[2.5,1.25].map(d=>`<button class="chip" data-a="small" data-v="${d}" aria-pressed="${(p.small||[]).includes(d)}">2 × ${f2(d)} kg</button>`).join("")}</div>
   <h2>Affichage</h2><div class="chips">${[["auto","Comme le téléphone"],["light","Clair"],["dark","Sombre"]].map(([v,t])=>`<button class="chip" data-a="theme" data-v="${v}" aria-pressed="${(p.theme||"auto")===v}">${t}</button>`).join("")}</div>
   <h2>Tes données</h2><p class="soft">Elles sont seulement sur ce téléphone. Fais une copie de temps en temps : si tu supprimes l'appli, tout s'efface.</p>
   <div class="pair" style="margin-top:12px"><button class="btn" data-a="export">Sauvegarder</button><button class="btn alt" data-a="import">Restaurer</button></div><input type="file" id="imp" accept=".json,application/json" hidden>
-  <p class="soft small" style="margin-top:28px">La journée change à 4 h du matin, pour les services de nuit. Produits scannés : Open Food Facts. Les calories sont des estimations et ne remplacent pas l'avis d'un médecin.</p>`;
+  <p class="soft small" style="margin-top:28px">La journée change à 4 h du matin, pour les services de nuit. Produits scannés : Open Food Facts. Les calories sont des estimations et ne remplacent pas l'avis d'un médecin.</p>`);
 }
 const TABS=[["jour","Jour",'<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>'],["rec","Recettes",'<path d="M4 11h16a8 8 0 0 1-16 0zM9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>'],["sport","Séance",'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'],["prog","Progrès",'<path d="M4 19 10 12l4 3 6-9M15 6h5v5"/>'],["moi","Moi",'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>']];
 function render(top){
   theme();
-  if(!S.p){$("#nav").innerHTML="";$("#app").innerHTML=badStore?`<h1>Données illisibles</h1><p style="margin:14px 0">Ta sauvegarde sur ce téléphone est abîmée. Restaure une copie, ou repars de zéro.</p><button class="btn" data-a="import">Restaurer une copie</button><button class="btn alt" data-a="reset">Repartir de zéro</button><input type="file" id="imp" accept=".json,application/json" hidden>`:vProfile();return}
+  if(!S.p){$("#nav").innerHTML="";$("#app").innerHTML=badStore?`<div class="body" style="padding-top:calc(env(safe-area-inset-top) + 24px)"><h1>Données illisibles</h1><p style="margin:14px 0">Ta sauvegarde sur ce téléphone est abîmée. Restaure une copie, ou repars de zéro.</p><button class="btn" data-a="import">Restaurer une copie</button><button class="btn alt" data-a="reset">Repartir de zéro</button><input type="file" id="imp" accept=".json,application/json" hidden></div>`:vProfile();anim=false;return}
   $("#app").innerHTML={jour:vJour,rec:vRecettes,sport:vSport,prog:vProgres,moi:vMoi}[tab]();
   $("#nav").innerHTML=TABS.map(([id,n,i])=>`<button data-a="tab" data-v="${id}" ${id===tab?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${n}</button>`).join("");
-  tick();if(top)scrollTo(0,0);
+  if(tab==="jour")countUp();anim=false;tick();if(top){scrollTo(0,0);const m=$("#app");m.classList.remove("enter");void m.offsetWidth;m.classList.add("enter")}
 }
 
 /* ---------- profil ---------- */
 function vProfile(){
   const p=S.p||{sex:"h",goal:"gain",act:1.55,per:2,skip:true,crea:false};
-  return`${S.p?"":`<h1>PURSUIT</h1><p style="margin-top:10px">Mange assez, soulève un peu plus à chaque fois, et regarde la courbe monter. Réponds à ces questions, l'appli calcule le reste.</p>`}
-  <form id="pf" novalidate><label for="pn">Ton prénom</label><input id="pn" autocomplete="given-name" value="${esc(p.name)}">
+  const F=`<form id="pf" novalidate><label for="pn">Ton prénom</label><input id="pn" autocomplete="given-name" value="${esc(p.name)}">
   <label>Tu es</label>${chips("sex",[["h","Un homme"],["f","Une femme"]],p.sex)}
   <div class="pair"><div><label for="pa">Âge</label><input id="pa" inputmode="numeric" value="${p.age||""}"></div><div><label for="ph">Taille (cm)</label><input id="ph" inputmode="numeric" value="${p.h||""}"></div></div>
   <div class="pair"><div><label for="pw">Poids actuel (kg)</label><input id="pw" inputmode="decimal" value="${S.p?f1(lastWeight()):""}"></div><div><label for="pt">Poids visé (kg)</label><input id="pt" inputmode="decimal" value="${p.wt?f1(p.wt):""}"></div></div>
@@ -233,6 +255,7 @@ function vProfile(){
   <p class="soft small" style="margin-top:18px">Enceinte, allaitante, malade ou sous traitement ? Demande d'abord à ton médecin.</p>
   <p class="err" id="perr" role="alert"></p><button class="btn" style="margin-top:14px">${S.p?"Enregistrer":"C'est parti"}</button></form>
   ${S.p?"":`<button class="btn alt" style="margin-top:10px" data-a="import">Restaurer une sauvegarde</button><input type="file" id="imp" accept=".json,application/json" hidden>`}`;
+  return S.p?F:page(`<h1 class="word">PURSUIT</h1>${bar3d([{c:"#1f5fd0",w:26},{c:"#d2222f",w:22},{c:"#f2b90f",w:15},{c:"#1f9d57",w:10}],"Barre chargée","")}<p class="soft" style="text-align:center">Mange assez, soulève un peu plus à chaque fois, et regarde la courbe monter.</p>`,`<h2>Fais ton profil</h2><p class="soft">L'appli calcule le reste.</p>${F}`);
 }
 function saveProfile(){
   const err=t=>{$("#perr").textContent=t;$("#perr").scrollIntoView({block:"center"})};
@@ -278,7 +301,7 @@ function qtySheet(f,edit){
   <p class="err" id="qerr" role="alert"></p><button class="btn" data-a="put">${edit?"Enregistrer":"Ajouter"}</button>${edit?`<button class="btn alt danger" data-a="del">Supprimer</button>`:""}`);qtyDraw();
 }
 function qtyDraw(){const q=num($("#q").value)||0,f=cur.f;$("#qk").textContent=f0(f.k*q/100);$("#qm").innerHTML=`${f1(f.p*q/100)} g de protéines<br>${f1(f.g*q/100)} g de glucides<br>${f1(f.l*q/100)} g de lipides`}
-function put(m,f,q){const d=mkDay(day);(d.m[m]||(d.m[m]=[])).push({id:uid(),n:f.n,q,k:f.k,p:f.p,g:f.g,l:f.l})}
+function put(m,f,q){const d=mkDay(day);(d.m[m]||(d.m[m]=[])).push({id:uid(),n:f.n,q,k:f.k,p:f.p,g:f.g,l:f.l});anim=true}
 function manual(pre={},msg=""){
   cur={code:pre.code};
   sheet("Nouvel aliment",`${msg?`<p>${esc(msg)}</p>`:""}<form id="mf" novalidate><label for="mn">Nom</label><input id="mn" value="${esc(pre.n)}"><label>Valeurs pour 100 g<small>Elles sont au dos du paquet.</small></label>
@@ -367,7 +390,7 @@ function tick(){
 }
 setInterval(tick,500);
 const A={
-  tab(v){tab=v;if(v==="jour")day=today();render(true)},close,
+  tab(v){tab=v;anim=true;shown=0;if(v==="jour")day=today();render(true)},close,
   day(v){const k=shift(day,+v);if(k<=today()){day=k;render()}},
   goto(v){$("#m-"+v).scrollIntoView({behavior:"smooth",block:"center"})},
   chip(v,b){b.parentNode.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c===b))},
@@ -378,9 +401,9 @@ const A={
   del(){const a=dayOf(day).m[meal],i=a.indexOf(cur.f),e=a.splice(i,1)[0];save();close();render();toast("Supprimé.","Annuler",()=>{a.splice(i,0,e);save();render()})},
   yesterday(){(dayOf(shift(day,-1)).m[meal]||[]).forEach(e=>put(meal,e,e.q));save();close();render();toast("Repas repris.")},
   scan,photo,parse,manual(){manual()},snap(){$("#snap").click()},
-  recs(){sheet("Recettes",RECIPES.map(r=>`<button class="row" data-a="recipe" data-v="${r.id}" data-keep="1"><span class="grow">${esc(r.n)}<small>${r.tag}</small></span><span class="r num">${f0(recipe(r).t.k)} kcal</span></button>`).join(""))},
+  recs(){sheet("Recettes",RECIPES.map(r=>`<button class="row" data-a="recipe" data-v="${r.id}" data-keep="1">${dish(r)}<span class="grow">${esc(r.n)}<small>${r.tag}</small></span><span class="r num">${f0(recipe(r).t.k)} kcal</span></button>`).join(""))},
   recipe(v,b){const r=RECIPES.find(x=>x.id===v),x=recipe(r),h=new Date().getHours(),m=b.dataset.keep?meal:tab==="jour"&&r.id==="r1"&&h<11?"matin":r.tag==="Repas"||r.tag==="À emporter"?(h<16&&h>=4?"dej":"din"):"col";if(!b.dataset.keep&&tab!=="jour")day=today();
-    sheet(r.n,`<div class="sum num" style="margin-top:6px"><div><span class="big">${f0(x.t.k)}</span> kcal</div><div class="small soft" style="text-align:right">${f0(x.t.p)} g de protéines<br>${f0(x.t.g)} g de glucides<br>${f0(x.t.l)} g de lipides</div></div><h3>Pour 1 personne, ${r.t} min</h3>${r.i.map(([id,g])=>`<div class="row"><span class="grow">${esc(food(id).n)}</span><span class="r num">${g} ${/^(lait|huile|boisson)/.test(id)&&id!=="huile"?"ml":"g"}</span></div>`).join("")}<h2>Préparation</h2><ol style="padding-left:20px;margin:0">${r.s.map(s=>`<li style="margin-top:6px">${esc(s)}</li>`).join("")}</ol>
+    sheet(r.n,`<div class="hero">${dish(r)}</div><div class="sum num" style="margin-top:6px"><div><span class="big">${f0(x.t.k)}</span> kcal</div><div class="small soft" style="text-align:right">${f0(x.t.p)} g de protéines<br>${f0(x.t.g)} g de glucides<br>${f0(x.t.l)} g de lipides</div></div><h3>Pour 1 personne, ${r.t} min</h3>${r.i.map(([id,g])=>`<div class="row"><span class="grow">${esc(food(id).n)}</span><span class="r num">${g} ${/^(lait|huile|boisson)/.test(id)&&id!=="huile"?"ml":"g"}</span></div>`).join("")}<h2>Préparation</h2><ol style="padding-left:20px;margin:0">${r.s.map(s=>`<li style="margin-top:6px">${esc(s)}</li>`).join("")}</ol>
     <label>Ajouter à</label>${chips("rm",MEALS.map(m=>[m[0],m[1]]),m)}<label>Tu en prends</label>${chips("rq",[[.5,"La moitié"],[1,"Tout"]],1)}<button class="btn" style="margin-top:16px" data-a="putrec" data-v="${r.id}">Ajouter à ma journée</button>`)},
   putrec(v){const x=recipe(RECIPES.find(r=>r.id===v));put(chipVal("rm"),x,x.q*+chipVal("rq"));save();close();tab="jour";render(true);toast("Recette ajoutée.")},
   async ask(){toast(await copy(ASK)?"Demande copiée. Ouvre Claude et colle-la avec ta photo.":"La copie n'a pas marché. Réessaie.")},
