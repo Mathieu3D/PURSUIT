@@ -14,4 +14,4 @@ Toutes les couleurs sont des variables dans la première partie de `style.css`. 
 
 ## Visuels
 
-Icônes : Phosphor (MIT). Aliments en 3D : Microsoft Fluent Emoji (MIT). Silhouettes musculaires : body-highlighter (MIT).
+Icônes : Phosphor (MIT). Aliments en 3D : Microsoft Fluent Emoji (MIT). Athlète 3D : MakeHuman (CC0), animé par nos soins dans `3d/figure.js`. Moteur 3D : three.js (MIT), regroupé dans `vendor/three.js`.
