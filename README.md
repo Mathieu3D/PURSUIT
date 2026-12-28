@@ -11,3 +11,7 @@ Nutrition, muscu et prise de poids, dans une seule appli installable sur iPhone.
 ## Thèmes
 
 Toutes les couleurs sont des variables dans la première partie de `style.css`. Quatre identités (`data-skin`) et une luminosité (`data-theme`). Pour en ajouter une : un bloc `[data-skin=nom]` et une ligne dans `SKINS` (`app.js`).
+
+## Visuels
+
+Icônes : Phosphor (MIT). Aliments en 3D : Microsoft Fluent Emoji (MIT). Silhouettes musculaires : body-highlighter (MIT).
