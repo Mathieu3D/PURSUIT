@@ -344,13 +344,20 @@ function storeSheet(){sheet("Ajouter des magasins",`<form id="tf"><label for="tv
   <h2>Ajouter à la main</h2><form id="sf"><label for="sn" style="margin-top:0">Nom du magasin</label><input id="sn" autocomplete="off"><label for="st">Ville</label><input id="st" autocomplete="off"><label for="su">Lien du drive, si tu l'as</label><input id="su" type="url" placeholder="https://" autocomplete="off"><p class="err" id="serr" role="alert"></p><button class="btn" style="margin-top:14px">Ajouter</button></form>
   <h2>Coller une liste</h2><p class="soft">Si Claude t'a préparé tes magasins, colle son texte ici.</p><form id="pfst"><textarea id="sp" rows="3" aria-label="Liste de magasins"></textarea><button class="btn alt" style="margin-top:10px">Lire la liste</button></form><p class="soft small" style="margin-top:18px">Communes : geo.api.gouv.fr. Magasins : © les contributeurs OpenStreetMap.</p>`)}
 const smsg=t=>{const e=$("#smsg");if(e)e.textContent=t};
+/* plusieurs serveurs OpenStreetMap, essayés l'un après l'autre car ils sont souvent saturés */
+const OSM=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
 async function around(lat,lon,r,town){
-  smsg("Recherche des magasins…");
-  try{const q=`[out:json][timeout:20];nwr[shop~"^(supermarket|convenience)$"][name](around:${r},${lat},${lon});out center tags 40;`,ac=new AbortController(),to=setTimeout(()=>ac.abort(),25000);
-    const j=await(await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"content-type":"application/x-www-form-urlencoded"},signal:ac.signal})).json();clearTimeout(to);
-    const u=new Set();found=j.elements.map(e=>okStore({n:e.tags.name,t:e.tags["addr:city"]||town||"",u:linkOf((e.tags.brand||"")+" "+e.tags.name)})).filter(x=>x&&!u.has(x.n+x.t)&&u.add(x.n+x.t));
-    smsg(found.length?"":"Aucun magasin trouvé ici. Ajoute-le à la main.");const e=$("#sres");if(e)e.innerHTML=found.map((m,i)=>`<div class="row"><span class="grow"><b>${esc(m.n)}</b><small>${esc(m.t)}</small></span><button class="go" data-a="addfound" data-v="${i}">Ajouter</button></div>`).join("");
-  }catch(e){smsg("La recherche ne répond pas. Réessaie plus tard, ou ajoute-le à la main.")}
+  const q=`[out:json][timeout:20];nwr[shop~"^(supermarket|convenience)$"][name](around:${r},${lat},${lon});out center tags 40;`,run=around.n=(around.n||0)+1;
+  const get=async(u,o)=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),14000);try{const x=await fetch(u,{...o,signal:ac.signal});if(!x.ok)throw 0;return await x.json()}finally{clearTimeout(to)}};
+  let l=null;
+  for(let k=0;k<=OSM.length&&!l;k++){
+    if(run!==around.n||!$("#smsg"))return;smsg(k?"Serveur occupé, j'en essaie un autre…":"Recherche des magasins…");if(k===OSM.length-1)await new Promise(z=>setTimeout(z,5000));
+    try{l=k<OSM.length?(await get(OSM[k],{method:"POST",body:"data="+encodeURIComponent(q),headers:{"content-type":"application/x-www-form-urlencoded"}})).elements.map(e=>e.tags):(await get(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&radius=${r/1000}&limit=30&osm_tag=shop:supermarket&osm_tag=shop:convenience`)).features.map(f=>({name:f.properties.name,"addr:city":f.properties.city}))}catch(e){}
+  }
+  if(run!==around.n)return;
+  if(!l)return smsg("Les serveurs de carte sont saturés. Réessaie dans quelques minutes, ou ajoute le magasin à la main.");
+  const u=new Set();found=l.map(t=>okStore({n:t.name,t:t["addr:city"]||town||"",u:linkOf((t.brand||"")+" "+t.name)})).filter(x=>x&&!u.has(x.n+x.t)&&u.add(x.n+x.t));
+  smsg(found.length?"":"Aucun magasin trouvé ici. Ajoute-le à la main.");const e=$("#sres");if(e)e.innerHTML=found.map((m,i)=>`<div class="row"><span class="grow"><b>${esc(m.n)}</b><small>${esc(m.t)}</small></span><button class="go" data-a="addfound" data-v="${i}">Ajouter</button></div>`).join("");
 }
 async function town(q){
   smsg("Recherche de la commune…");
