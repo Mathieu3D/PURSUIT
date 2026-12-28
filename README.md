@@ -7,3 +7,7 @@ Nutrition, muscu et prise de poids, dans une seule appli installable sur iPhone.
 - Les aliments de base ont des valeurs moyennes : l'étiquette du produit fait foi.
 - Claude est optionnel : chaque personne colle sa propre clé API, gardée sur son téléphone, jamais dans le code.
 - À chaque mise à jour, changer le numéro `V` dans `sw.js`.
+
+## Thèmes
+
+Toutes les couleurs sont des variables dans la première partie de `style.css`. Quatre identités (`data-skin`) et une luminosité (`data-theme`). Pour en ajouter une : un bloc `[data-skin=nom]` et une ligne dans `SKINS` (`app.js`).

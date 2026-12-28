@@ -5,7 +5,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const num=v=>{const n=parseFloat(String(v??"").replace(/\s/g,"").replace(",","."));return isFinite(n)?n:NaN};
 const f0=n=>Math.round(n).toLocaleString("fr-FR"), f1=n=>(Math.round(n*10)/10).toLocaleString("fr-FR"), f2=n=>(Math.round(n*100)/100).toLocaleString("fr-FR");
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const MEALS=[["matin","Matin","#f2b90f"],["dej","Midi","#1f5fd0"],["din","Soir","#d2222f"],["col","Collations","#1f9d57"]];
+const MEALS=[["matin","Matin","var(--m1)"],["dej","Midi","var(--m2)"],["din","Soir","var(--m3)"],["col","Collations","var(--m4)"]];
 const blank=()=>({v:1,p:null,days:{},weights:{},sessions:[],custom:[],live:null,adj:0,adjDate:null,tags:{},focus:null,review:null,chat:[],ia:null,stores:[],shop:null});
 
 /* ---------- dates : la journée change à 4 h, pour les services de nuit ---------- */
@@ -25,7 +25,28 @@ function save(){
   if(badStore)return toast("Sauvegarde illisible : importe ta copie depuis « Moi ».");
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Enregistrement impossible : la mémoire du téléphone est pleine.")}
 }
-function theme(){const t=S.p&&S.p.theme;if(t&&t!=="auto")document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+/* Apparence : S.p.skin = identité (4 thèmes), S.p.theme = luminosité (skin, auto, light, dark). Les couleurs sont dans style.css. */
+const SKINS=[["obsidian","Obsidian","dark","Noir profond, anthracite et argent"],["pure","Pure","light","Blanc cassé, gris clair et noir"],["midnight","Midnight","dark","Bleu nuit et bleu acier"],["elite","Elite","dark","Noir, vert foncé et champagne"]];
+const MODES=[["skin","Selon le thème"],["auto","Automatique"],["light","Clair"],["dark","Sombre"]];
+let trial=null; /* thème en aperçu, jamais enregistré */
+const natural=k=>SKINS.find(x=>x[0]===k)?.[2]||"dark";
+function dress(o){if(o.p){if(!SKINS.some(x=>x[0]===o.p.skin)){o.p.skin="obsidian";if(!o.p.theme||o.p.theme==="auto")o.p.theme="skin"}if(!MODES.some(x=>x[0]===o.p.theme))o.p.theme="skin"}return o}
+function theme(){
+  const k=trial||S.p?.skin||"obsidian",m=S.p?.theme||"skin",r=document.documentElement;r.dataset.skin=k;
+  if(m==="auto")delete r.dataset.theme;else r.dataset.theme=m==="skin"?natural(k):m;
+  const c=document.createElement("i");c.style.color="var(--s3)";document.body.append(c);const v=getComputedStyle(c).color;c.remove();document.querySelector("meta[name=theme-color]").content=v;
+}
+/* fondu entre deux apparences */
+function fade(fn){if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion:reduce)").matches)document.startViewTransition(fn);else fn()}
+function trialBar(){
+  let b=$("#trial");if(!trial){b?.remove();return}
+  if(!b){b=document.createElement("div");b.id="trial";document.body.append(b)}
+  b.innerHTML=`<span>Aperçu<b>${SKINS.find(x=>x[0]===trial)[1]}</b></span><button data-a="untry">Annuler</button><button class="yes" data-a="skin" data-v="${trial}">Appliquer</button>`;
+}
+/* miniature de l'appli, dessinée avec les vraies variables du thème */
+const mini=k=>`<div class="mini" data-skin="${k}" data-theme="${natural(k)}" aria-hidden="true"><div class="mstage"><u></u><div class="mbar"><i></i><i></i><i></i><b></b><i></i><i></i><i></i></div><div class="mtr"><s></s><s></s><s></s></div></div><div class="mbody"><div class="mcoach"></div><div class="mcard"><em></em><p></p></div><div class="mcard"><em></em><p></p></div><div class="mnav"><b></b><i></i><i></i><i></i></div></div></div>`;
+const skinPicker=()=>`<div class="shelf skins">${SKINS.map(([k,n,,d])=>{const on=S.p.skin===k;return`<article class="card skin ${on?"sel":""}">${mini(k)}<h3>${n}</h3><p class="small soft">${d}</p><div class="sw" data-skin="${k}" data-theme="${natural(k)}" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${on?`<p class="now">Thème actuel</p>`:`<button class="btn" data-a="skin" data-v="${k}">Appliquer</button><button class="btn alt" data-a="try" data-v="${k}">Prévisualiser</button>`}</article>`}).join("")}</div>
+  <h3>Luminosité</h3><div class="chips">${MODES.map(([v,t])=>`<button class="chip" data-a="theme" data-v="${v}" aria-pressed="${S.p.theme===v}">${t}</button>`).join("")}</div><p class="soft small" style="margin-top:10px">« Automatique » suit le réglage clair ou sombre de ton iPhone, quel que soit le thème.</p>`;
 
 /* ---------- calculs nutrition ---------- */
 const lastWeight=()=>{const k=Object.keys(S.weights).sort().pop();return k?S.weights[k]:S.p.w0};
@@ -247,7 +268,7 @@ function vJour(){
   const step=S.p.goal==="gain"&&P.wk<2&&P.k<P.full?`<p class="soft small" style="margin-top:14px">Semaine ${P.wk+1} : on monte par paliers jusqu'à ${f0(P.full)} kcal, pour habituer ton appétit.</p>`:"";
   return page(`<div class="top"><h1>${esc(nice(day))}</h1><div><button class="arrow me" data-a="tab" data-v="moi" aria-label="Mon profil et mes réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button><button class="arrow" data-a="day" data-v="-1" aria-label="Jour précédent">‹</button><button class="arrow" data-a="day" data-v="1" aria-label="Jour suivant" ${isT?"disabled":""}>›</button></div></div>
   ${barbell(P)}
-  <div class="macros">${[["p","Protéines","#ff8087"],["g","Glucides","#ffd35c"],["l","Lipides","#7fb0ff"]].map(([x,n,c])=>`<div class="num"><span class="small soft">${n}</span><b>${f0(T[x])}<span class="small soft"> / ${P[x]} g</span></b><div class="track"><i style="width:${Math.min(100,T[x]/P[x]*100)}%;background:${c}"></i></div></div>`).join("")}</div>${step}`,
+  <div class="macros">${[["p","Protéines","var(--mp)"],["g","Glucides","var(--mg)"],["l","Lipides","var(--ml)"]].map(([x,n,c])=>`<div class="num"><span class="small soft">${n}</span><b>${f0(T[x])}<span class="small soft"> / ${P[x]} g</span></b><div class="track"><i style="width:${Math.min(100,T[x]/P[x]*100)}%;background:${c}"></i></div></div>`).join("")}</div>${step}`,
   `${isT?coachCard():""}${tip}<h2>Repas</h2>
   ${MEALS.map(([id,n,c])=>{const a=d.m[id]||[],t=tot(a);return`<section class="card meal" id="m-${id}"><button class="mealhead" data-a="add" data-v="${id}" aria-label="Ajouter à ${n}">${face(c,t.k/P.k)}<span class="grow"><h3>${n}</h3><span class="small soft num">${a.length?f0(t.k)+" kcal, "+f0(t.p)+" g de protéines":"Rien pour l'instant"}</span></span><span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>${a.map(e=>`<button class="row" data-a="edit" data-m="${id}" data-v="${e.id}"><span class="grow">${esc(e.n)}<small class="num">${f0(e.q)} g</small></span><span class="r num">${f0(e.k*e.q/100)} kcal</span></button>`).join("")}</section>`}).join("")}
   <h2>À ne pas oublier</h2><section class="card">
@@ -358,7 +379,7 @@ function chart(){
   const X=d=>34+d/n*300,Y=w=>12+(hi-w)/(hi-lo)*160,st=Math.max(1,Math.ceil((hi-lo)/4));let g="";
   for(let v=lo;v<=hi;v+=st)g+=`<line x1="34" x2="334" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="28" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   const pts=ks.map(k=>[X(gap(a,k)),Y(S.weights[k])]);
-  return`<svg id="chart" viewBox="0 0 342 200" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Courbe de poids">${g}<path d="M${X(0)} ${Y(w0)}L${X(n)} ${Y(at(n,0))}L${X(n)} ${Y(at(n,1))}Z" fill="#43d08a" opacity=".26"/><polyline points="${pts.map(p=>p.join()).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>${pts.length<40?pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--ink)"/>`).join(""):""}<text x="34" y="194">${short(a)}</text><text x="334" y="194" text-anchor="end">${short(shift(a,n))}</text></svg><p class="small soft">En vert, le rythme visé.</p>`;
+  return`<svg id="chart" viewBox="0 0 342 200" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Courbe de poids">${g}<path d="M${X(0)} ${Y(w0)}L${X(n)} ${Y(at(n,0))}L${X(n)} ${Y(at(n,1))}Z" fill="var(--prog)" opacity=".24"/><polyline points="${pts.map(p=>p.join()).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>${pts.length<40?pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--ink)"/>`).join(""):""}<text x="34" y="194">${short(a)}</text><text x="334" y="194" text-anchor="end">${short(shift(a,n))}</text></svg><p class="small soft">La zone colorée montre le rythme visé.</p>`;
 }
 function vProgres(){
   const w=lastWeight(),p=S.p,P=plan(p,w,today()),wk=[...Array(7)].map((_,i)=>shift(today(),i-6)),mx=Math.max(P.k,...wk.map(k=>dayTot(k).k));
@@ -378,7 +399,7 @@ function vMoi(){
   <label>Petits disques qui vont sur ta barre<small>Avec deux disques de 2,5 kg et deux de 1,25 kg, tu montes de 2,5 kg à la fois au lieu de 10.</small></label>
   <div class="chips">${[2.5,1.25].map(d=>`<button class="chip" data-a="small" data-v="${d}" aria-pressed="${(p.small||[]).includes(d)}">2 × ${f2(d)} kg</button>`).join("")}</div>
   <h2>Claude</h2>${cle()?`<p class="soft">Connecté. Estimation ce mois-ci : <b class="num">${money(spent())}</b> sur ${budget()} $. L'appli bloque les messages au-delà.</p><div class="chips">${[2,5,10].map(b=>`<button class="chip" data-a="budget" data-v="${b}" aria-pressed="${b===budget()}">${b} $ par mois</button>`).join("")}</div><button class="btn alt danger" style="margin-top:12px" data-a="delkey">Supprimer la clé</button>`:`<p class="soft">Pas encore connecté.</p><button class="btn alt" style="margin-top:12px" data-a="claude">Connecter Claude</button>`}
-  <h2>Affichage</h2><div class="chips">${[["auto","Comme le téléphone"],["light","Clair"],["dark","Sombre"]].map(([v,t])=>`<button class="chip" data-a="theme" data-v="${v}" aria-pressed="${(p.theme||"auto")===v}">${t}</button>`).join("")}</div>
+  <h2>Apparence</h2>${skinPicker()}
   <h2>Tes données</h2><p class="soft">Elles sont seulement sur ce téléphone. Fais une copie de temps en temps : si tu supprimes l'appli, tout s'efface.</p>
   <div class="pair" style="margin-top:12px"><button class="btn" data-a="export">Sauvegarder</button><button class="btn alt" data-a="import">Restaurer</button></div><input type="file" id="imp" accept=".json,application/json" hidden>
   <p class="soft small" style="margin-top:28px">La journée change à 4 h du matin, pour les services de nuit. Produits scannés : Open Food Facts. Les calories sont des estimations et ne remplacent pas l'avis d'un médecin.</p>`);
@@ -408,7 +429,7 @@ function vProfile(){
   <p class="soft small" style="margin-top:18px">Enceinte, allaitante, malade ou sous traitement ? Demande d'abord à ton médecin.</p>
   <p class="err" id="perr" role="alert"></p><button class="btn" style="margin-top:14px">${S.p?"Enregistrer":"C'est parti"}</button></form>
   ${S.p?"":`<button class="btn alt" style="margin-top:10px" data-a="import">Restaurer une sauvegarde</button><input type="file" id="imp" accept=".json,application/json" hidden>`}`;
-  return S.p?F:page(`<h1 class="word">PURSUIT</h1>${bar3d([{c:"#1f5fd0",w:26},{c:"#d2222f",w:22},{c:"#f2b90f",w:15},{c:"#1f9d57",w:10}],"Barre chargée","")}<p class="soft" style="text-align:center">Mange assez, soulève un peu plus à chaque fois, et regarde la courbe monter.</p>`,`<h2>Fais ton profil</h2><p class="soft">L'appli calcule le reste.</p>${F}`);
+  return S.p?F:page(`<h1 class="word">PURSUIT</h1>${bar3d([{c:"var(--m2)",w:26},{c:"var(--m3)",w:22},{c:"var(--m1)",w:15},{c:"var(--m4)",w:10}],"Barre chargée","")}<p class="soft" style="text-align:center">Mange assez, soulève un peu plus à chaque fois, et regarde la courbe monter.</p>`,`<h2>Fais ton profil</h2><p class="soft">L'appli calcule le reste.</p>${F}`);
 }
 function saveProfile(){
   const err=t=>{$("#perr").textContent=t;$("#perr").scrollIntoView({block:"center"})};
@@ -423,7 +444,7 @@ function saveProfile(){
   if(goal==="lose"&&wt>=w)return err("Pour perdre du poids, le poids visé doit être plus bas que le poids actuel.");
   if(goal==="lose"&&bmi(wt,h)<18.5)return err("Ce poids est trop bas pour ta taille. Choisis un objectif plus haut, ou parles-en à un médecin.");
   const old=S.p,isNew=!old||old.goal!==goal;
-  S.p={theme:"auto",barW:20,small:[],...old,name,age,h,wt,goal,sex:chipVal("sex"),act:+chipVal("act"),per:+chipVal("per"),skip:chipVal("skip")==="1",crea:chipVal("crea")==="1",w0:isNew?w:old.w0,start:isNew?today():old.start};
+  S.p={theme:"skin",skin:"obsidian",barW:20,small:[],...old,name,age,h,wt,goal,sex:chipVal("sex"),act:+chipVal("act"),per:+chipVal("per"),skip:chipVal("skip")==="1",crea:chipVal("crea")==="1",w0:isNew?w:old.w0,start:isNew?today():old.start};
   if(isNew){S.adj=0;S.adjDate=null}
   if(!old||Math.abs(w-lastWeight())>.04)S.weights[today()]=w;
   save();close();render(true);navigator.storage?.persist?.().catch(()=>{});
@@ -716,7 +737,10 @@ const A={
   sdel(v){const i=S.sessions.findIndex(x=>x.id===v),s=S.sessions.splice(i,1)[0];save();close();render();toast("Séance supprimée.","Annuler",()=>{S.sessions.splice(i,0,s);save();render()})},
   profile(){sheet("Mon profil",vProfile())},
   small(v){const a=S.p.small||[];S.p.small=a.includes(+v)?a.filter(x=>x!==+v):[...a,+v];save();render()},
-  theme(v){S.p.theme=v;save();render()},
+  theme(v){fade(()=>{S.p.theme=v;save();render()})},
+  skin(v){fade(()=>{S.p.skin=v;trial=null;save();render();trialBar()});toast(`Thème ${SKINS.find(x=>x[0]===v)[1]} appliqué.`)},
+  try(v){fade(()=>{trial=v;tab="jour";day=today();anim=true;render(true);trialBar()})},
+  untry(){fade(()=>{trial=null;tab="moi";render();trialBar()});setTimeout(()=>$(".skins")?.scrollIntoView({block:"center"}),50)},
   async report(){const p=S.p,P=plan(p,lastWeight(),today()),ws=Object.keys(S.weights).sort().filter(k=>gap(k,today())<=14).map(k=>`${k} : ${S.weights[k]} kg`),ds=[...Array(14)].map((_,i)=>shift(today(),i-13)).map(k=>[k,dayTot(k)]).filter(x=>x[1].k).map(([k,t])=>`${k} : ${f0(t.k)} kcal, ${f0(t.p)} g de protéines`),ss=S.sessions.filter(s=>gap(s.d,today())<=14).map(s=>`${s.d}, séance ${s.day} : `+Object.keys(s.sets).map(x=>EXOS[x].n+" "+s.sets[x].map(t=>`${t.w} kg x ${t.r}`).join(", ")).join(" ; "));
     const t=`Voici mon bilan de 14 jours. ${p.sex==="h"?"Homme":"Femme"}, ${p.age} ans, ${p.h} cm, ${f1(lastWeight())} kg, objectif : ${p.goal==="gain"?"prendre du poids, "+p.wt+" kg":p.goal==="lose"?"perdre du poids, "+p.wt+" kg":"garder mon poids"}. Cible : ${P.k} kcal et ${P.p} g de protéines par jour.\n\nPesées :\n${ws.join("\n")||"aucune"}\n\nRepas notés :\n${ds.join("\n")||"aucun"}\n\nSéances :\n${ss.join("\n")||"aucune"}\n\nDis-moi ce qui va, ce qui bloque, et les deux changements les plus utiles pour les deux prochaines semaines.`;
     toast(await copy(t)?"Bilan copié. Colle-le dans l'appli Claude.":"La copie n'a pas marché. Réessaie.")},
@@ -742,10 +766,11 @@ document.addEventListener("change",async e=>{const t=e.target;
   if(t.dataset.cfg==="barW"){const v=num(t.value);if(v>=1&&v<=30){S.p.barW=v;save();toast("Enregistré.")}else{toast("Le poids de la barre va de 1 à 30 kg.");t.value=f2(S.p.barW)}}
   if(t.id==="snap"&&t.files[0]){$("#cmsg").textContent="Lecture du code…";try{const c=await read(t.files[0]);if(c){stopCam();lookup(c)}else $("#cmsg").textContent="Code illisible sur cette photo. Rapproche-toi et évite les reflets."}catch(x){$("#cmsg").textContent="La photo n'a pas pu être lue. Tape les chiffres du code."}t.value=""}
   if(t.id==="pic"&&t.files[0]){const f=t.files[0];t.value="";const b=$("#thumbs");b.textContent="Préparation…";try{imgs=await media(f)}catch(x){imgs=[];toast("Ce fichier n'a pas pu être lu. Essaie une photo.")}thumbs()}
-  if(t.id==="imp"&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(o.v!==1||!o.p||!o.days||!o.weights||!Array.isArray(o.sessions)||!Array.isArray(o.custom))throw 0;const old=S,was=badStore;badStore=false;S=Object.assign(blank(),o);save();tab="jour";day=today();render(true);toast("Sauvegarde restaurée.",was||!old.p?null:"Annuler",was||!old.p?null:()=>{S=old;save();render(true)})}catch(x){toast("Ce fichier n'est pas une sauvegarde PURSUIT.")}t.value=""}
+  if(t.id==="imp"&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(o.v!==1||!o.p||!o.days||!o.weights||!Array.isArray(o.sessions)||!Array.isArray(o.custom))throw 0;const old=S,was=badStore;badStore=false;S=dress(Object.assign(blank(),o));trial=null;save();tab="jour";day=today();render(true);toast("Sauvegarde restaurée.",was||!old.p?null:"Annuler",was||!old.p?null:()=>{S=old;save();render(true)})}catch(x){toast("Ce fichier n'est pas une sauvegarde PURSUIT.")}t.value=""}
 });
 let seen=today();
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopCam();return}if(seen!==today()){if(day===seen)day=today();seen=today();if(!$("#sheet").open)render()}if(S.live)awake(true)});
-render();if(S.live)awake(true);
+dress(S);render();if(S.live)awake(true);
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>theme());
 if("serviceWorker"in navigator&&location.protocol!=="file:"){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").then(r=>document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had)toast("Nouvelle version prête.","Recharger",()=>location.reload())})}
 }
