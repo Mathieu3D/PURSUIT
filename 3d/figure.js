@@ -137,6 +137,60 @@ knee:{cam:[50,1.3,4.1,1.08],prop(g){g.add(box(.34,.62,.07,MAT.pad,0,1.42,-.2),bo
 function place(d,s,front){d.forEach((x,i)=>{const h=s.hand[i?"R":"L"];x.position.copy(h.p);x.quaternion.setFromUnitVectors(V(1,0,0),h.thumb.clone().normalize())})}
 function armCurl(e,k,r,w,sup){const s={pelvis:V(0,.955,-.01),pitch:mix(3,-1,k),bend:[0,0,0],head:0,shrug:-3,foot:foot(.14)};r.pose(s);const S=r.P.uarmL,a=rad(mix(10,132,k)),E=V(w,S.y-.258,S.z+mix(.0,.06,k)),q=c=>V(w,E.y-Math.cos(a)*.352,E.z+Math.sin(a)*.352),c=q();
   s.hand=side(g=>({p:V(c.x*g,c.y,c.z),thumb:sup?V(g,0,0):V(0,Math.sin(a),Math.cos(a)),pole:V(.1*g,-.5,-1)}));r.pose(s);if(e.b){e.b.position.set(0,c.y,c.z);e.b.rotation.x=-a}else place(e.d,s)}
+/* ---------- deuxième lot ---------- */
+const LIE={pelvis:V(0,.555,.04),pitch:-88,bend:[-5,-4,8],head:-86,shrug:-4}, lieFoot=()=>foot(.3,.42,{pole:{x:.35,y:1,z:.35}});
+const hang=(r,o=.07)=>side((g,n)=>{const S=r.P["uarm"+n];return{p:V(S.x+o*g,S.y-.62,S.z+.02),thumb:V(0,.05,1),pole:V(.2*g,0,-1)}});
+Object.assign(EX,{
+frontsquat:{cam:[40,1.0,4.3,.92],prop(g){this.b=barbell();g.add(this.b,posts(-.55,2.1))},pose(k,r){
+  const y=mix(.48,.945,k),p=mix(20,2,k),mk=z=>({pelvis:V(0,y,z),pitch:p,bend:[mix(3,0,k),mix(2,0,k),mix(1,0,k)],head:0,foot:foot(.2,0,{out:20,pole:{x:.42,y:0,z:1}})});
+  let s=mk(-.05);r.pose(s);const on=()=>r.at("chest",V(0,1.455,.135));for(let i=0;i<2;i++){s=mk(s.pelvis.z+(.06-on().z));r.pose(s)}
+  const c=on();s.hand=side(g=>({p:c.clone().add(V(-.1*g,g>0?.075:.035,.0)),thumb:V(0,-.1,-1),pole:V(.25*g,.25,1)}));r.pose(s);this.b.position.copy(c)}},
+goblet:{cam:[38,.95,3.9,.86],prop(g){this.d=[dumbbell()];g.add(...this.d)},pose(k,r){
+  const y=mix(.47,.945,k),s={pelvis:V(0,y,mix(-.2,-.02,k)),pitch:mix(26,2,k),bend:[mix(3,0,k),mix(2,0,k),0],head:0,foot:foot(.21,0,{out:22,pole:{x:.5,y:0,z:1}})};r.pose(s);const c=r.at("chest",V(0,1.3,.235));s.hand=side(g=>({p:c.clone().add(V(.055*g,.03,0)),thumb:V(-.25*g,.3,-1),pole:V(.3*g,-1,.05)}));r.pose(s);this.d[0].position.copy(c);this.d[0].rotation.z=Math.PI/2}},
+lunge:{cam:[62,.95,4.1,.92,-.1],prop(g){this.d=[dumbbell(),dumbbell()];g.add(...this.d)},pose(k,r){
+  const s={pelvis:V(0,mix(.56,.945,k),mix(-.12,0,k)),pitch:mix(12,2,k),bend:[1,1,1],head:2,shrug:-3,foot:{L:{p:V(.1,AN,.16*(1-k)),out:5,pole:V(.12,.1,1)},R:{p:V(-.1,mix(.17,AN,k),mix(-.62,0,k)),pitch:mix(58,0,k),out:5,pole:V(-.08,mix(-.8,.1,k),1)}}};r.pose(s);s.hand=hang(r);r.pose(s);place(this.d,s)}},
+stepup:{cam:[66,1.1,4.9,1.1,-.1],prop(g){this.d=[dumbbell(),dumbbell()];g.add(...this.d,box(.62,.4,.42,MAT.dark,0,.2,.06),box(.64,.03,.44,MAT.rub,0,.415,.06))},pose(k,r){
+  const s={pelvis:V(0,mix(.915,1.375,k),mix(-.27,.0,k)),pitch:mix(20,3,k),bend:[1,1,1],head:4,shrug:-3,foot:{L:{p:V(.1,.43+AN,.03),out:5,pole:V(.12,.1,1)},R:{p:V(-.1,mix(AN+.03,.43+AN,k)+Math.sin(k*Math.PI)*.07,mix(-.44,.03,k)),pitch:mix(16,0,k),out:4,pole:V(-.08,.1,1)}}};r.pose(s);s.hand=hang(r);r.pose(s);place(this.d,s)}},
+deadlift:{cam:[56,.95,4.1,.8],prop(g){this.b=barbell();g.add(this.b)},pose(k,r){
+  const s={pelvis:V(0,mix(.565,.95,k),mix(-.3,-.01,k)),pitch:mix(56,2,k),bend:[0,0,0],head:mix(26,0,k),shrug:-3,foot:foot(.13,0,{out:8})};r.pose(s);const S=r.at("chest",V(0,1.44,0)),c=V(0,Math.max(.217,S.y-.63),mix(.125,.135,k));s.hand=bar(c,.24,[.3,0,-1]);r.pose(s);this.b.position.copy(c)}},
+dbrdl:{cam:[60,.95,3.7,.86],prop(g){this.d=[dumbbell(),dumbbell()];g.add(...this.d)},pose(k,r){
+  const s={pelvis:V(0,mix(.845,.95,k),mix(-.27,-.01,k)),pitch:mix(72,3,k),bend:[0,0,mix(-2,0,k)],head:mix(38,0,k),shrug:-3,foot:foot(.12,0,{out:6})};r.pose(s);const S=r.at("chest",V(0,1.44,0)),c=V(0,Math.max(.36,S.y-.63),mix(.14,.15,k));s.hand=bar(c,.19,[.3,0,-1]);r.pose(s);place(this.d,s)}},
+bbrow:{cam:[62,1.0,4.0,.86],prop(g){this.b=barbell();g.add(this.b)},pose(k,r){
+  const s={pelvis:V(0,.87,-.21),pitch:mix(58,54,k),bend:[0,0,mix(0,-4,k)],head:30,shrug:mix(4,-6,k),foot:foot(.14,0,{out:8})};r.pose(s);const S=r.at("chest",V(0,1.44,0)),c=V(0,mix(S.y-.62,.905,k),mix(S.z-.03,.12,k));s.hand=bar(c,.29,[.45,.9,-.8]);r.pose(s);this.b.position.copy(c)}},
+closelat:{cam:[208,1.35,3.9,1.16,.1],prop(g){EX.latpull.prop.call(this,g);this.b.clear();for(const s of[-1,1]){const h=link(V(s*.07,0,-.06),V(s*.07,0,.06),.014,MAT.steel);this.b.add(h,link(V(s*.07,0,0),V(0,.1,0),.008,MAT.steel))}},pose(k,r){
+  const s={pelvis:V(0,.6,-.05),pitch:mix(-2,-17,k),bend:[0,-2,mix(0,-6,k)],head:mix(-14,-18,k),shrug:mix(16,-4,k),foot:foot(.2,.38,{pole:{x:.2,y:1,z:.3}})},c=V(0,mix(1.74,1.27,k),mix(.08,.15,k));s.hand=side(g=>({p:c.clone().add(V(.07*g,0,0)),thumb:V(0,.1,-1),pole:V(.3*g,-1,mix(.4,-.35,k))}));r.pose(s);this.b.position.copy(c);stretch(this.c,c.clone().add(V(0,.1,0)),V(0,2.3,.12))}},
+straightarm:{cam:[60,1.2,4.3,1.06,.15],prop(g){g.add(tower(.95,2.25),box(.09,.06,.4,MAT.frame,0,2.2,.78));this.b=new T.Group();this.b.add(rod(.014,.5,MAT.steel));this.c=link(V(),V(0,1,0),.005,MAT.rope);g.add(this.b,this.c)},pose(k,r){
+  const s={pelvis:V(0,.93,-.16),pitch:mix(30,16,k),bend:[2,2,2],head:10,shrug:mix(8,-4,k),foot:foot(.14,-.04)};r.pose(s);const S=r.P.uarmL,a=rad(mix(122,22,k)),c=V(0,S.y-Math.cos(a)*.6,S.z+Math.sin(a)*.6);s.hand=bar(c,.18,[.9,.2,-.5]);r.pose(s);this.b.position.copy(c);stretch(this.c,c,V(0,2.18,.65))}},
+chinup:{cam:[152,1.5,4.7,1.36],prop(g){EX.pullup.prop.call(this,g)},pose(k,r){
+  const c=V(0,2.3,0),py=mix(1.215,1.67,k),s={pelvis:V(0,py,mix(-.03,-.17,k)),pitch:mix(2,-9,k),bend:[-2,-2,mix(-2,-8,k)],head:mix(-12,-16,k),shrug:mix(20,-4,k),foot:side(g=>({p:V(.1*g,py-.74,-.36),pitch:50,out:0,pole:V(.1*g,.1,1)}))};s.hand=bar(c,.17,[.15,-1,mix(.4,.7,k)],{sup:1});r.pose(s)}},
+inclinebar:{cam:[52,1.0,4.2,.82,-.05],prop(g){this.b=barbell();g.add(this.b,bench(.44,32));for(const s of[-1,1])g.add(box(.05,1.3,.05,MAT.frame,s*.62,.65,-.82),box(.05,.05,.5,MAT.frame,s*.62,.025,-.76))},pose(k,r){
+  const s={pelvis:V(0,.56,.05),pitch:-52,bend:[-3,-4,2],head:-40,shrug:-3,foot:foot(.28,.5,{pole:{x:.3,y:1,z:.5}})};r.pose(s);const S=r.at("chest",V(0,1.43,0)),c=S.clone().add(V(0,mix(.12,.53,k),mix(.14,.08,k)));s.hand=bar(c,.33,[.7,-1,.15]);r.pose(s);this.b.position.copy(c)}},
+fly:{cam:[40,1.05,3.8,.68,-.2],prop(g){this.d=[dumbbell(),dumbbell()];g.add(...this.d,bench())},pose(k,r){
+  const s={...LIE,foot:lieFoot()};s.hand=side(g=>{const a=rad(mix(4,78,k));return{p:V((.17+Math.cos(a)*.52)*g*mix(1,.62,k),.62+Math.sin(a)*.545,-.42),thumb:V(0,0,-1),pole:V(.6*g,-1,.1)}});r.pose(s);place(this.d,s)}},
+closegrip:{cam:[48,.95,4.1,.68,-.25],prop(g){EX.bench.prop.call(this,g)},pose(k,r){
+  const s={...LIE,foot:lieFoot()},c=V(0,mix(.79,1.17,k),mix(-.29,-.45,k));s.hand=bar(c,.19,[.3,-1,.75]);r.pose(s);this.b.position.copy(c)}},
+pushup:{cam:[66,.8,4.0,.42,-.15],prop(g){for(const s of[-1,1]){const d=dumbbell();d.position.set(s*.27,.077,.4);g.add(d)}},pose(k,r){
+  const t=rad(mix(8.5,24,k)),zf=-.98,s={pelvis:V(0,.14+.885*Math.sin(t),zf+.885*Math.cos(t)),pitch:90-t*180/Math.PI,bend:[-1,-1,-1],head:78,shrug:0,foot:side(g=>({p:V(.08*g,.14,zf),pitch:62,out:0,pole:V(.02*g,-1,.1)})),hand:side(g=>({p:V(.27*g,.077,.4),thumb:V(-g,0,0),pole:V(.8*g,.35,-1)}))};r.pose(s)}},
+dbpress:{cam:[34,1.1,4.0,1.02],prop(g){this.d=[dumbbell(),dumbbell()];g.add(...this.d,bench(.44,78))},pose(k,r){
+  const s={pelvis:V(0,.56,.07),pitch:-9,bend:[-1,-1,0],head:-4,shrug:mix(0,10,k),foot:foot(.24,.48,{pole:{x:.3,y:1,z:.5}})};r.pose(s);const S=r.at("chest",V(0,1.43,0));s.hand=side(g=>({p:S.clone().add(V(mix(.36,.17,k)*g,mix(.1,.6,k),mix(.06,.03,k))),thumb:V(-g,0,.1),pole:V(.7*g,-1,.25)}));r.pose(s);place(this.d,s)}},
+rearfly:{cam:[24,1.15,3.9,.92],prop(g){this.d=[dumbbell(),dumbbell()];g.add(...this.d)},pose(k,r){
+  const s={pelvis:V(0,.87,-.24),pitch:66,bend:[0,0,mix(0,-3,k)],head:34,shrug:mix(2,-3,k),foot:foot(.14)};r.pose(s);const a=rad(mix(8,86,k));s.hand=side((g,n)=>{const S=r.P["uarm"+n];return{p:S.clone().add(V(Math.sin(a)*.57*g,-Math.cos(a)*.57,.05)),thumb:V(0,0,1),pole:V(.3*g,mix(.4,1,k),-.5)}});r.pose(s);place(this.d,s)}},
+shrug:{cam:[208,1.15,3.7,1.02],prop(g){this.d=[dumbbell(),dumbbell()];g.add(...this.d)},pose(k,r){
+  const s={pelvis:V(0,.955,-.01),pitch:2,bend:[0,0,1],head:0,shrug:mix(-7,20,k),foot:foot(.14)};r.pose(s);s.hand=hang(r,.08);r.pose(s);place(this.d,s)}},
+skull:{cam:[60,.95,3.7,.72,-.3],prop(g){this.b=ez();g.add(this.b,bench())},pose(k,r){
+  const s={...LIE,foot:lieFoot()};r.pose(s);const S=r.P.uarmL,a=rad(mix(112,8,k)),E=V(0,S.y+.258,S.z-.03),c=V(0,E.y+Math.cos(a)*.352,E.z-Math.sin(a)*.352);s.hand=bar(c,.15,[.12,1,.5]);r.pose(s);this.b.position.copy(c);this.b.rotation.x=a}},
+overhead:{cam:[128,1.35,4.8,1.2],prop(g){this.d=[dumbbell()];g.add(...this.d)},pose(k,r){
+  const s={pelvis:V(0,.955,-.01),pitch:-1,bend:[-1,-1,-1],head:4,shrug:12,foot:foot(.15)};r.pose(s);const S=r.P.uarmL,a=rad(mix(138,6,k)),E=V(0,S.y+.25,S.z+.05),c=V(0,E.y+Math.cos(a)*.35,E.z-Math.sin(a)*.35),d=V(0,Math.cos(a),-Math.sin(a));s.hand=side(g=>({p:c.clone().add(V(.045*g,0,0)),thumb:V(-g,.05,.05),pole:V(.25*g,1,.5)}));r.pose(s);this.d[0].position.copy(c).addScaledVector(d,.03);this.d[0].quaternion.setFromUnitVectors(V(1,0,0),d)}},
+inclinecurl:{cam:[58,1.0,3.6,.86,-.1],prop(g){this.d=[dumbbell(),dumbbell()];g.add(...this.d,bench(.44,52))},pose(k,r){
+  const s={pelvis:V(0,.56,.06),pitch:-34,bend:[-2,-2,1],head:-18,shrug:-2,foot:foot(.24,.52,{pole:{x:.3,y:1,z:.5}})};r.pose(s);const a=rad(mix(8,130,k));s.hand=side((g,n)=>{const S=r.P["uarm"+n];return{p:V(S.x+.08*g,S.y-.256-Math.cos(a)*.352,S.z-.02+Math.sin(a)*.352),thumb:V(g,0,0),pole:V(.12*g,-.6,-1)}});r.pose(s);place(this.d,s)}},
+cablecurl:{cam:[52,1.15,4.2,.98,.15],prop(g){g.add(tower(.95,2.1));this.b=new T.Group();this.b.add(rod(.014,.5,MAT.steel));this.c=link(V(),V(0,1,0),.005,MAT.rope);g.add(this.b,this.c)},pose(k,r){armCurl(this,k,r,.17,true);stretch(this.c,this.b.position,V(0,.16,.86))}},
+legraise:{cam:[48,1.4,4.9,1.32],prop(g){EX.pullup.prop.call(this,g)},pose(k,r){
+  const c=V(0,2.3,0),s={pelvis:V(0,mix(1.215,1.235,k),mix(-.02,-.05,k)),pitch:mix(0,-24,k),bend:[mix(0,8,k),mix(0,7,k),0],head:0,shrug:18};r.pose(s);const a=rad(mix(3,96,k));s.foot=side((g,n)=>{const H=r.P["thigh"+n];return{p:H.clone().add(V(.02*g,-Math.cos(a)*.868,Math.sin(a)*.868)),pitch:mix(38,-52,k),out:0,pole:V(.02*g,mix(.2,1,k),1)}});s.hand=bar(c,.28,[.7,-1,.15]);r.pose(s)}},
+cablecrunch:{cam:[58,1.1,4.2,.86,.15],prop(g){g.add(tower(1.05,2.25),box(.09,.06,.5,MAT.frame,0,2.2,.82),box(.6,.03,.75,MAT.pad,0,.015,-.12));this.c=[0,1,2].map(i=>link(V(),V(0,1,0),i<2?.008:.005,MAT.rope));g.add(...this.c)},pose(k,r){
+  const s={pelvis:V(0,mix(.5,.485,k),mix(-.08,-.14,k)),pitch:mix(8,20,k),bend:[mix(0,24,k),mix(0,24,k),mix(0,18,k)],head:mix(14,98,k),shrug:2,foot:side(g=>({p:V(.11*g,.08,-.47),pitch:82,out:0,pole:V(.03*g,-.6,1)}))};r.pose(s);const f=V(0,0,1).applyQuaternion(r.R.head),u=V(0,1,0).applyQuaternion(r.R.head),c=r.P.head.clone().addScaledVector(f,.14).addScaledVector(u,.1);s.hand=side(g=>({p:c.clone().add(V(.12*g,0,0)),thumb:u.clone().multiplyScalar(-.3).add(V(0,-.1,-1)),pole:V(.35*g,-1,.35)}));r.pose(s);const j=c.clone().lerp(V(0,2.18,.62),.28);stretch(this.c[0],s.hand.L.p,j);stretch(this.c[1],s.hand.R.p,j);stretch(this.c[2],j,V(0,2.18,.62))}},
+seatedcalf:{cam:[54,.85,3.6,.66,.1],prop(g){this.d=[dumbbell(),dumbbell()];const b=bench();b.rotation.y=Math.PI/2;b.position.set(.3,0,-.12);b.scale.set(1.1,1,1);g.add(...this.d,b,box(.62,.08,.24,MAT.dark,0,.04,.47))},pose(k,r){
+  const up=mix(-.03,.1,k),s={pelvis:V(0,.555,-.1),pitch:4,bend:[2,2,2],head:4,shrug:-2,foot:foot(.13,mix(.33,.365,k),{y:AN+.08+up,pitch:mix(-14,36,k),out:3,pole:{x:.08,y:1,z:.6}})};r.pose(s);s.hand=side((g,n)=>({p:r.P["shin"+n].clone().add(V(0,.105,-.05)),thumb:V(-g,0,0),pole:V(.5*g,-.3,-1)}));r.pose(s);place(this.d,s)}}
+});
 /* tempo : descente 2,4 s, pause, montée 1,3 s, pause. up : l'effort va de k=0 à k=1 */
 export const TEMPO={down:2.2,low:.35,up:1.2,high:.5};
 export function phaseAt(t){const D=TEMPO,c=D.down+D.low+D.up+D.high;t%=c;const e=x=>x*x*(3-2*x);if(t<D.high)return{k:1,n:"hold"};t-=D.high;if(t<D.down)return{k:1-e(t/D.down),n:"down"};t-=D.down;if(t<D.low)return{k:0,n:"low"};t-=D.low;return{k:e(t/D.up),n:"up"}}
